@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="智慧停車場管理系統：車位總覽、入離場、車牌搜尋與候車管理。">
+<title>智慧停車場｜管理中心</title>
+<link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="brand-icon" aria-hidden="true">P</span><div>智慧停車場<small>停車管理中心</small></div></div><span class="system"><i></i><span id="connection">正在連線</span></span></header>
+<main>
+<div class="page-heading"><div><p class="eyebrow">資料結構期中 PROJECT</p><h1>停車場總覽</h1><p class="subtitle">掌握每個車位，讓進出更有秩序。</p></div><div class="rate">收費標準<strong>NT$ 30 <span>/ 小時</span></strong><small>不足一小時以一小時計算</small></div></div>
+<section class="stats" aria-label="停車場統計">
+<div class="stat"><span>總車位</span><strong id="total">—</strong><small>固定配置</small></div>
+<div class="stat available"><span>剩餘空位</span><strong id="available">—</strong><small>可立即入場</small></div>
+<div class="stat"><span>使用中</span><strong id="used">—</strong><small id="usage">等待資料</small></div>
+<div class="stat"><span>候車車輛</span><strong id="waiting-count">—</strong><small>FIFO 依序安排</small></div>
+</section>
+<div class="layout">
+<div class="left">
+<section class="panel camera-panel">
+<h2>手寫車牌拍攝辨識</h2>
+<p>以手寫英文字母與數字為主。選擇攝影機或螢幕擷取，將單行手寫車牌放在綠框內。</p>
+<label for="capture-source">影像來源</label><select id="capture-source"><option value="camera">電腦攝影機</option><option value="screen">螢幕／視窗／分頁擷取</option></select>
+<div class="camera-preview" id="camera-preview"><video id="camera" autoplay muted playsinline></video><div id="camera-guide" class="camera-guide" aria-hidden="true"></div></div>
+<div class="camera-controls"><button id="camera-start" type="button">開啟來源</button><button id="camera-stop" type="button" class="secondary" disabled>關閉來源</button><button id="camera-scan" type="button" class="secondary" disabled>拍攝辨識</button></div>
+<details class="crop-controls"><summary>調整車牌辨識範圍</summary>
+<label for="crop-x">左側位置</label><input id="crop-x" type="range" min="0" max="95" value="10">
+<label for="crop-y">上方位置</label><input id="crop-y" type="range" min="0" max="95" value="36">
+<label for="crop-width">範圍寬度</label><input id="crop-width" type="range" min="5" max="100" value="80">
+<label for="crop-height">範圍高度</label><input id="crop-height" type="range" min="5" max="100" value="28">
+<p id="crop-summary" aria-live="polite"></p></details>
+<figure id="capture-result" class="capture-result" hidden><figcaption>最近拍攝的辨識範圍（請與辨識車牌核對）</figcaption><canvas id="capture-image"></canvas></figure>
+<p class="hint">螢幕擷取需在瀏覽器選擇分享來源；請選擇車牌所在的視窗或分頁，影片可先暫停再拍攝。</p>
+<label class="camera-check"><input id="camera-auto" type="checkbox">偵測到文字自動拍攝（連續兩次文字相同才拍攝）</label>
+<label for="camera-action">辨識後動作</label><select id="camera-action"><option value="enter">自動入場並更新車位</option><option value="fill">只拍攝辨識，手動確認</option><option value="leave">自動離場並更新車位</option></select>
+<p class="hint">開啟來源後會啟用自動拍攝。原圖與增強圖的車牌一致時，依上方選項辦理；有歧義時請修正後按確認。每個車牌本次來源開啟期間只自動辦理一次。</p>
+<p id="camera-status" role="status" aria-live="polite">影像來源尚未開啟。</p>
+<section id="handwriting-review" class="handwriting-review" hidden aria-label="核對手寫辨識結果">
+<h3>核對手寫辨識結果</h3>
+<p id="handwriting-raw" class="handwriting-raw"></p>
+<div id="handwriting-options" class="camera-controls" aria-label="候選車牌"></div>
+<label for="handwriting-plate">確認車牌（可修改）</label><input id="handwriting-plate" maxlength="10" autocomplete="off" placeholder="例如 FCG-886">
+<button id="handwriting-confirm" type="button" disabled>確認車牌並執行上方動作</button>
+</section>
+<p class="hint">使用支援手寫的模型，首次需連網下載約 17 MB 模型及執行程式，請稍候。請使用單行、清晰的手寫英數字；即使辨識一致仍可能讀錯，可選手動確認模式。影像只在瀏覽器內辨識。</p>
+</section>
+<section class="panel">
+<div class="section-head"><div><h2>車位使用狀態</h2><p>入場時自動分配編號最小的空位</p></div><div class="legend"><span><i class="free-dot"></i>空位</span><span><i class="busy-dot"></i>使用中</span></div></div>
+<div class="parking-grid" id="spaces" aria-label="車位清單"><p>正在載入車位…</p></div>
+<div class="lane"><span>入口 →</span><span>行車動線</span><span>→ 出口</span></div>
+<p class="hint">點選使用中的車位，可帶入車牌辦理離場。</p>
+</section>
+<section class="panel queue-panel"><div class="section-head"><div><h2>候車佇列</h2><p>先到先停，車位釋放後自動補位</p></div><span class="tag">FIFO</span></div><ol id="queue"><li class="empty">正在載入候車資料…</li></ol></section>
+</div>
+<aside>
+<section class="panel operation"><h2>車輛進出管理</h2><p>輸入車牌，快速辦理入場或離場。</p>
+<form id="vehicle-form"><label for="plate">車牌號碼</label><input id="plate" name="plate" placeholder="例如 ABC-1234" maxlength="10" autocomplete="off" required aria-describedby="plate-help"><small id="plate-help">英數字與連字號，不分大小寫</small><div class="actions"><button type="submit" id="enter">＋ 車輛入場</button><button type="button" id="leave" class="secondary">車輛離場 →</button></div></form>
+<div class="notice"><strong>滿位也能登記</strong><p>車位已滿時，車輛會自動加入候車佇列。補位後才開始計費。</p></div>
+<div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+</section>
+<section class="panel search-panel"><h2>車牌搜尋</h2><p>查詢停放位置或候車順位。</p><form id="search-form"><label class="sr-only" for="search-plate">搜尋車牌</label><div class="search-row"><input id="search-plate" placeholder="輸入車牌號碼" maxlength="10" required autocomplete="off"><button class="secondary" type="submit">搜尋</button></div></form><div id="search-result" role="status" aria-live="polite" hidden></div></section>
+</aside>
+</div>
+<footer><span>智慧停車場管理系統 · Python 3</span><span>資料儲存於記憶體，伺服器關閉後清除。</span></footer>
+</main>
+<script src="/handwriting.js" defer></script>
+<script src="/camera.js" defer></script>
+</body></html>
